@@ -1,0 +1,80 @@
+
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def test_home():
+    with TestClient(app) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.json()["service"] == "MusicStats"
+
+
+def test_health():
+    with TestClient(app) as client:
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert response.json()["status"] == "ok"
+
+
+def test_music_workflow():
+    with TestClient(app) as client:
+        user = client.post(
+            "/users",
+            json={"username": f"test_{uuid4().hex}"},
+        )
+        assert user.status_code == 201
+        user_id = user.json()["id"]
+
+        track = client.post(
+            "/tracks",
+            json={
+                "title": "As It Was",
+                "artist": "Harry Styles",
+                "genre": "Pop",
+                "duration_seconds": 167,
+            },
+        )
+        assert track.status_code == 201
+        track_id = track.json()["id"]
+
+        listening = client.post(
+            "/listenings",
+            json={
+                "user_id": user_id,
+                "track_id": track_id,
+            },
+        )
+        assert listening.status_code == 201
+
+        stats = client.get(f"/statistics/{user_id}")
+        assert stats.status_code == 200
+        assert stats.json()["total_listenings"] == 1
+        assert stats.json()["total_minutes"] == 2.78
+
+        genres = client.get(f"/statistics/{user_id}/genres")
+        assert genres.status_code == 200
+        assert genres.json()[0]["genre"] == "pop"
+
+
+def test_invalid_track():
+    with TestClient(app) as client:
+        response = client.post(
+            "/tracks",
+            json={
+                "title": "Invalid track",
+                "artist": "Test artist",
+                "genre": "Pop",
+                "duration_seconds": -100,
+            },
+        )
+        assert response.status_code == 422
+
+
+def test_user_not_found():
+    with TestClient(app) as client:
+        response = client.get("/statistics/999999999")
+        assert response.status_code == 404
