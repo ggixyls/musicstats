@@ -99,6 +99,10 @@ pipeline {
                         scp -i "$SSH_KEY" \
                             compose.deploy.yml \
                             "$SSH_USER@$DEPLOY_HOST:~/musicstats/"
+                        
+                        scp -r -i "$SSH_KEY" \
+                            monitoring \
+                            "$SSH_USER@$DEPLOY_HOST:~/musicstats/"
 
                         printf '%s' "$GHCR_TOKEN" | \
                             ssh -i "$SSH_KEY" \
