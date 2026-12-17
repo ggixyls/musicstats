@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="MusicStats API",
     description="Сервис анализа музыкальных предпочтений",
-    version="1.0.0",
+    version="1.0.1",
     lifespan=lifespan,
 )
 
@@ -31,7 +31,7 @@ Instrumentator().instrument(app).expose(app)
 
 @app.get("/")
 def home():
-    return {"service": "MusicStats", "version": "1.0.0"}
+    return {"service": "MusicStats", "version": "1.0.1"}
 
 
 @app.get("/health")
