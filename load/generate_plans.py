@@ -17,13 +17,13 @@ def element(tree, tag, name, gui, test=None):
     return e, ET.SubElement(tree, "hashTree")
 
 
-def assertion(tree, label, field, expected, regex=False):
+def assertion(tree, label, field, expected, *, substring=False):
     a, _ = element(tree, "ResponseAssertion", label, "AssertionGui")
     c = ET.SubElement(a, "collectionProp", name="Asserion.test_strings")
     prop(c, "expected", expected)
     prop(a, "Assertion.test_field", field)
     prop(a, "Assertion.assume_success", False, "boolProp")
-    prop(a, "Assertion.test_type", 2 if regex else 8, "intProp")
+    prop(a, "Assertion.test_type", 16 if substring else 8, "intProp")
 
 
 def sampler(tree, name, method, path, status, content, payload=None):
@@ -51,7 +51,7 @@ def sampler(tree, name, method, path, status, content, payload=None):
     prop(s, "HTTPSampler.connect_timeout", "5000")
     prop(s, "HTTPSampler.response_timeout", "5000")
     assertion(st, "HTTP status", "Assertion.response_code", str(status))
-    assertion(st, "Response content", "Assertion.response_data", content)
+    assertion(st, "Response content", "Assertion.response_data", content, substring=True)
 
 
 def build(filename, cache_only=False):
@@ -78,7 +78,7 @@ def build(filename, cache_only=False):
         prop(timer, "ConstantTimer.delay", "200" if not cache_only else "50")
         prefix = f"S{step} {threads}u"
         if not cache_only:
-            sampler(gt, prefix + " GET tracks", "GET", "/tracks", 200, "[")
+            sampler(gt, prefix + " GET tracks", "GET", "/tracks", 200, '"title"')
             sampler(gt, prefix + " POST listening", "POST", "/listenings", 201, '"saved"',
                     '{"user_id":${__P(user_id,1)},"track_id":${__P(track_id,1)}}')
         sampler(gt, prefix + " GET statistics", "GET",
