@@ -25,7 +25,7 @@ pipeline {
                 script {
                     env.IMAGE_TAG = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
                 }
-                sh 'mkdir -p reports; rm -rf reports/mixed* reports/cache-*; docker version'
+                sh 'rm -rf reports; mkdir -p reports; docker version'
             }
         }
 

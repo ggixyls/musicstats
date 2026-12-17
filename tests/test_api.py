@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from app import cache
 from app.main import app
 
 
@@ -100,3 +101,7 @@ def test_cache_returns_same_statistics_after_write():
         assert cached.status_code == 200
         assert cached.json()["total_listenings"] == 1
         assert client.get(url).json() == client.get(url + "?use_cache=false").json()
+        if cache.client is not None:
+            assert cache.client.ping()
+            keys = list(cache.client.scan_iter(f"musicstats:statistics:v1:{uid}:1:*"))
+            assert keys, "Expected Redis cache entry for the new listening version"
