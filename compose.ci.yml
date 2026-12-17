@@ -14,6 +14,14 @@ services:
       timeout: 5s
       retries: 15
 
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
   tests:
     image: python:3.13-slim
     working_dir: /workspace
@@ -24,11 +32,14 @@ services:
       POSTGRES_DB: musicstats_test
       POSTGRES_USER: musicstats
       POSTGRES_PASSWORD: ${CI_DB_PASSWORD:?required}
+      REDIS_URL: redis://redis:6379/0
       PYTHONDONTWRITEBYTECODE: "1"
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     command: >
       sh -c "pip install --no-cache-dir -r requirements.txt
-      && ruff check --no-cache app tests
-      && python -m pytest tests/ -v -p no:cacheprovider"
+      && ruff check --no-cache app tests load
+      && python -m pytest tests/ load/test_summary.py -v -p no:cacheprovider"

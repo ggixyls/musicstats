@@ -8,3 +8,7 @@ __pycache__
 .DS_Store
 backups
 reports
+.env.*
+!.env.example
+reports/
+backups/

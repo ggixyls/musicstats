@@ -7,9 +7,10 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import cache
 from app.database import Base, engine, get_db
-from app.schemas import ListeningCreate, TrackCreate, UserCreate
 from app.models import Artist, Genre, Listening, Track, User
+from app.schemas import ListeningCreate, TrackCreate, UserCreate
 
 
 @asynccontextmanager
@@ -204,10 +205,26 @@ def create_listening(
 @app.get("/statistics/{user_id}")
 def statistics(
     user_id: int,
+    use_cache: bool = True,
     db: Session = Depends(get_db),
 ):
+    # All queries in this request must see the same PostgreSQL snapshot.
+    db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
     if not db.get(User, user_id):
         raise HTTPException(404, "User not found")
+
+    # A committed listening insert changes the count; stale generations are
+    # never reused. We intentionally cache only this read-only endpoint.
+    cache_key = None
+    if use_cache and cache.client is not None:
+        version, last_id = db.execute(
+            select(func.count(Listening.id), func.max(Listening.id))
+            .where(Listening.user_id == user_id)
+        ).one()
+        cache_key = f"musicstats:statistics:v1:{user_id}:{version}:{last_id}"
+        cached = cache.read(cache_key)
+        if cached is not None:
+            return cached
 
     count, seconds = db.execute(
         select(
@@ -228,13 +245,17 @@ def statistics(
         .join(Artist, Track.artist_id == Artist.id)
         .where(Listening.user_id == user_id)
         .group_by(Artist.id, Artist.name)
-        .order_by(func.count(Listening.id).desc())
+        .order_by(func.count(Listening.id).desc(), Artist.name)
         .limit(5)
     ).mappings().all()
 
-    return {
+    result = {
         "user_id": user_id,
         "total_listenings": count,
         "total_minutes": round(seconds / 60, 2),
         "top_artists": [dict(row) for row in top_artists],
     }
+    # Do not publish a result under an older version observed before the query.
+    if cache_key is not None and count == version:
+        cache.write(cache_key, result)
+    return result
